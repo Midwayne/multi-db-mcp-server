@@ -1,11 +1,58 @@
 package integration
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
 
 	"dbmcp/server"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
+
+func TestMongoReadResultCaps(t *testing.T) {
+	srv := requireMongo(t)
+	ctx := context.Background()
+	owner, err := mongo.Connect(options.Client().ApplyURI(srv.URI()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Disconnect(ctx)
+	database := owner.Database("mongo_result_caps")
+	defer database.Drop(ctx)
+	if _, err := database.Collection("items").InsertMany(ctx, []any{
+		bson.M{"n": 1}, bson.M{"n": 2}, bson.M{"n": 3, "outside_sample": true},
+		bson.M{"n": 4}, bson.M{"n": 5},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	app := newLiveApp(t, fmt.Sprintf(`
+defaults:
+  max_rows: 2
+connections:
+  - {name: ro, type: mongodb, access: read_only, database: mongo_result_caps, uri: %q}
+`, srv.URI()))
+	cl := newMCPClient(t, app)
+	text := callToolText(t, cl, server.ToolMongoAggregate, map[string]any{
+		"connection": "ro", "collection_name": "items", "pipeline": `[{"$sort":{"n":1}}]`,
+	})
+	var result queryResult
+	decodeJSON(t, text, &result)
+	if result.RowCount != 2 || !result.Truncated || len(result.Documents) != 2 {
+		t.Fatalf("aggregate row cap: %s", text)
+	}
+	text = callToolText(t, cl, server.ToolMongoSchema, map[string]any{
+		"connection": "ro", "collection_name": "items", "sample": 1000000,
+	})
+	var schema map[string]string
+	decodeJSON(t, text, &schema)
+	if _, ok := schema["outside_sample"]; ok {
+		t.Fatalf("schema sampled beyond max_rows: %s", text)
+	}
+}
 
 func TestMongoLiveBehaviour(t *testing.T) {
 	mongo := requireMongo(t)

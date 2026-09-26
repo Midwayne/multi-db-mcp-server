@@ -131,6 +131,9 @@ func (s *Spec) Normalize() error {
 	if s.Defaults.MaxRows == 0 {
 		s.Defaults.MaxRows = DefaultMaxRows
 	}
+	if s.Defaults.MaxRows < 0 {
+		return fmt.Errorf("defaults.max_rows must be positive")
+	}
 
 	defaultConnectTimeout, err := durationOr(s.Defaults.ConnectTimeout, DefaultConnectTimeout)
 	if err != nil {
@@ -207,6 +210,9 @@ func normalizeConnection(c *Connection, defaults Defaults, defaultConnectTimeout
 	}
 	c.InactivityTimeoutDur = inactivity
 
+	if c.MaxRows < 0 {
+		return fmt.Errorf("connection %q max_rows must be positive", c.Name)
+	}
 	if c.MaxRows > 0 {
 		c.MaxRowsVal = c.MaxRows
 	} else {

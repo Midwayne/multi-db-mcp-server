@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -188,6 +189,8 @@ func (a *Adapter) Aggregate(ctx context.Context, dbName, collName, pipelineJSON 
 	if err := json.Unmarshal([]byte(pipelineJSON), &pipeline); err != nil {
 		return nil, fmt.Errorf("invalid pipeline: %w", err)
 	}
+	max := a.MaxRows()
+	pipeline = limitPipeline(pipeline, max)
 	cursor, err := coll.Aggregate(ctx, pipeline)
 	if err != nil {
 		return nil, err
@@ -197,7 +200,6 @@ func (a *Adapter) Aggregate(ctx context.Context, dbName, collName, pipelineJSON 
 	if err := cursor.All(ctx, &docs); err != nil {
 		return nil, err
 	}
-	max := a.MaxRows()
 	truncated := false
 	if max > 0 && len(docs) > max {
 		docs = docs[:max]
@@ -243,6 +245,7 @@ func (a *Adapter) Schema(ctx context.Context, dbName, collName string, sample in
 	if sample <= 0 {
 		sample = 10
 	}
+	sample = clampLimit(sample, a.MaxRows())
 	opts := options.Find().SetLimit(int64(sample))
 	cursor, err := coll.Find(ctx, bson.D{}, opts)
 	if err != nil {
@@ -483,4 +486,17 @@ func clampLimit(limit, max int) int {
 		return max
 	}
 	return limit
+}
+
+func limitPipeline(pipeline []bson.M, max int) []bson.M {
+	if max <= 0 {
+		return pipeline
+	}
+	// Ask the server for one extra document to detect truncation without
+	// materializing an unbounded cursor in the MCP process.
+	fetchLimit := max
+	if fetchLimit < math.MaxInt {
+		fetchLimit++
+	}
+	return append(pipeline, bson.M{"$limit": int64(fetchLimit)})
 }

@@ -96,6 +96,31 @@ connections:
 	}
 }
 
+func TestNormalizeRejectsNegativeMaxRows(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		defaults   int
+		connection int
+		want       string
+	}{
+		{name: "defaults", defaults: -1, want: "defaults.max_rows"},
+		{name: "connection", connection: -1, want: "max_rows"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := spec.Spec{
+				Defaults: spec.Defaults{MaxRows: tc.defaults},
+				Connections: []spec.Connection{{
+					Name: "mongo", Type: "mongodb", URI: "mongodb://127.0.0.1:27017",
+					MaxRows: tc.connection,
+				}},
+			}
+			if err := cfg.Normalize(); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("Normalize() error = %v; want %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestLoadJSON(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "spec.json")

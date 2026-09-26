@@ -8,6 +8,8 @@ import (
 	"dbmcp/access"
 	"dbmcp/db"
 	"dbmcp/spec"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func TestWritesDeniedBeforeDatabaseAccess(t *testing.T) {
@@ -31,5 +33,13 @@ func TestWritesDeniedBeforeDatabaseAccess(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "only allows read") {
 			t.Fatalf("%s: %v", mode, err)
 		}
+	}
+}
+
+func TestAggregatePipelineIsBounded(t *testing.T) {
+	pipeline := []bson.M{{"$match": bson.M{"active": true}}}
+	limited := limitPipeline(pipeline, 2)
+	if len(limited) != 2 || limited[1]["$limit"] != int64(3) {
+		t.Fatalf("server pipeline does not bound result count: %#v", limited)
 	}
 }

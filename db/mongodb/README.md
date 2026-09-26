@@ -42,7 +42,7 @@ Write tools are only registered if **some** Mongo connection is `read_write` or 
 
 ## Tools
 
-Every tool requires `connection`. `db_name` defaults to the connection’s `database`. `collection_name` is required where listed. Result rows are capped by `max_rows` (default 200).
+Every tool requires `connection`. `db_name` defaults to the connection’s `database`. `collection_name` is required where listed. Find and aggregate results, plus schema sampling, are capped by `max_rows` (default 200). Aggregation sends the limit to MongoDB so the MCP process does not fetch every result before truncating it. `max_rows` must be positive.
 
 ### Read
 

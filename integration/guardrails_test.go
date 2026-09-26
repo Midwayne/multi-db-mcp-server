@@ -201,7 +201,10 @@ connections:
 			`[{"$out":{"db":"other","coll":"backup"}}]`,
 			`[{"$facet":{"nested":[{"$out":"backup"}]}}]`,
 			`[{"$lookup":{"from":"items","pipeline":[{"$merge":"backup"}],"as":"x"}}]`,
-			`[{"$unionWith":{"coll":"items","pipeline":[{"$out":"backup"}]}}]`} {
+			`[{"$unionWith":{"coll":"items","pipeline":[{"$out":"backup"}]}}]`,
+			`[{"$facet":{"nested":[{"$lookup":{"from":"items","pipeline":[{"$out":"backup"}],"as":"x"}}]}}]`,
+			`[{"$unionWith":{"coll":"items","pipeline":[{"$facet":{"nested":[{"$merge":"backup"}]}}]}}]`,
+			`[{"$lookup":{"from":"items","\u0070ipeline":[{"$out":"backup"}],"as":"x"}}]`} {
 			denied := callToolError(t, cl, server.ToolMongoAggregate, map[string]any{"connection": name, "collection_name": "items", "pipeline": pipeline})
 			if !strings.Contains(denied, "only allows read") {
 				t.Fatalf("unexpected denial: %s", denied)
@@ -233,6 +236,10 @@ connections:
 	callToolError(t, cl, server.ToolMongoAggregate, map[string]any{
 		"connection": "ro", "collection_name": "items",
 		"pipeline": `[{"$project":{"attempt":{"$function":{"body":"function() { db.backup.deleteMany({}); return 1; }","args":[],"lang":"js"}}}}]`,
+	})
+	callToolError(t, cl, server.ToolMongoCount, map[string]any{
+		"connection": "ro", "collection_name": "items",
+		"filter": `{"$where":"function() { db.backup.drop(); return true; }"}`,
 	})
 	count, err := database.Collection("backup").CountDocuments(ctx, bson.M{})
 	if err != nil || count != 1 {
