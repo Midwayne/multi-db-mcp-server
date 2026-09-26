@@ -25,7 +25,7 @@ Without `uri`, these fields build `redis://user:password@host:port/db` (port def
 
 ## Access
 
-Dedicated tools (`redis_get`, `redis_set`, …) are gated by `access`. `redis_command` is always listed as a **read** tool so it stays registered for `read_only` connections; the **command name** is then classified and blocked if the mode does not allow it. Unknown commands are treated as admin.
+Dedicated tools (`redis_get`, `redis_set`, …) are gated by `access`. `redis_command` is always listed as a **read** tool so it stays registered for `read_only` connections; the **command and subcommand** are then classified and blocked if the mode does not allow it. Unknown commands and subcommands are treated as admin.
 
 | `access` | Allowed | Denied |
 | --- | --- | --- |
@@ -62,6 +62,8 @@ Shared MCP tools that also apply: `list_connections`, `list_permissions`, `ping`
 
 Read includes `GET`, `MGET`, `EXISTS`, `SCAN`, `HGETALL`, `LRANGE`, `SMEMBERS`, `ZRANGE`, `XRANGE`, `PING`, `INFO`, `DBSIZE`, `TTL`, and similar. Write includes `SET`, `DEL`, `HSET`, `LPUSH`, `SADD`, `ZADD`, `XADD`, `EXPIRE`, and similar. Admin includes `FLUSHALL`, `FLUSHDB`, `CONFIG`, `SHUTDOWN`, `ACL`, `SCRIPT`, `EVAL`, `CLIENT`, `DEBUG`, `CLUSTER`, and anything not on the read/write lists.
 
+`SLOWLOG GET`/`LEN` and `MEMORY USAGE` are reads; `SLOWLOG RESET` and `MEMORY PURGE` require admin. `TOUCH` requires write access because it explicitly changes key access metadata. `PFCOUNT` requires write access because it can [update the stored cardinality cache](https://redis.io/docs/latest/commands/pfcount/). Use a Redis ACL user restricted to the required read commands and keys as an independent safeguard. Normal server bookkeeping such as expiry, access statistics, and caches can still occur during reads.
+
 ## Examples
 
 Read a key:
@@ -83,7 +85,7 @@ Write a key (needs `read_write` or `admin`):
 }
 ```
 
-Admin flush (needs `admin`; does not affect other Redis connections):
+Admin flush (needs `admin`; clears every logical database on the targeted Redis server, including data visible through other connections):
 
 ```json
 {

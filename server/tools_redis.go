@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"fmt"
 
 	"dbmcp/access"
 	"dbmcp/db"
@@ -26,10 +25,6 @@ func registerRedisCommand(s *mcpserver.MCPServer, app *App) {
 		command, err := request.RequireString("command")
 		if err != nil {
 			return errResult(err)
-		}
-		op := access.ClassifyRedis(command)
-		if !rdb.Access().Allows(op) {
-			return errResult(fmt.Errorf("%s", rdb.Access().DenyMessage(op)))
 		}
 		result, err := rdb.Command(ctx, command, request.GetStringSlice("args", nil))
 		if err != nil {

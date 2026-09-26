@@ -28,7 +28,7 @@ Copy-paste starter: [`examples/postgres-readonly.yaml`](../../examples/postgres-
 
 ## Access
 
-SQL is classified by leading keyword (comments stripped; multiple statements rejected). Unknown keywords are treated as admin.
+SQL classification checks statements inside CTEs and `EXPLAIN`, recognizes `SELECT INTO` as DDL, and rejects multiple statements. Unknown statement types require admin access. The filter handles nested comments, dollar quotes, and bind parameters; use bind parameters or PostgreSQL `E` strings for strings containing backslashes.
 
 | `access` | Allowed | Denied |
 | --- | --- | --- |
@@ -38,9 +38,9 @@ SQL is classified by leading keyword (comments stripped; multiple statements rej
 
 `postgres_query` only runs read statements. Writes go through `postgres_execute`.
 
-`read_only` also sets `default_transaction_read_only` on the session, so the server rejects writes even if classification missed one.
+`postgres_query` always runs inside an explicit `READ ONLY` transaction, including on `read_write` and `admin` connections. The transaction is rolled back after collecting results, and the pooled session is reset so settings and session locks do not carry over. The adapter forces single-statement execution through the extended query protocol. Read-only connections also set `default_transaction_read_only`, including temporary connections used to inspect other databases.
 
-Prefer a read-only database user **and** `access: read_only` for production analytics.
+Both `read_only` and `read_write` refuse superusers, roles with role/database creation, replication or row-security bypass privileges, and membership in server-file, server-program, signal-backend, checkpoint, subscription or maintenance roles. The check runs at connection time and before each SQL request. `COPY` requires `admin`. Use a restricted database role **and** `access: read_only` for production. PostgreSQL read-only transactions block ordinary data writes, including writes inside functions, but do not sandbox privileged functions or extensions with external effects (such as remote database or filesystem access). Restrict function execution privileges: reachable `SECURITY DEFINER` functions and triggers can perform privileged work from permitted DML even when the login role is restricted. Avoid powerful credentials and review executable routines. See [PostgreSQL transaction restrictions](https://www.postgresql.org/docs/current/sql-set-transaction.html).
 
 `list_permissions` with `include_server: true` reports the live role (`current_user`, superuser, `CREATE` privilege, and similar).
 

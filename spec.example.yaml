@@ -7,7 +7,7 @@
 server:
   name: Multi-Database MCP
   version: "0.1.0"
-  serve_mode: stdio          # stdio for Cursor/Claude; http or sse for a network server
+  serve_mode: stdio          # stdio for Cursor/Claude; http or sse bind to localhost
   port: 8080                 # used only when serve_mode is http or sse
 
 defaults:
@@ -31,12 +31,12 @@ connections:
 
   - name: analytics
     type: postgres           # aliases: postgresql, pg
-    uri: ${POSTGRES_URI:-postgres://postgres:postgres@localhost:5432/app?sslmode=disable}
+    uri: ${POSTGRES_URI:-postgres://dbmcp_app:CHANGE_ME@localhost:5432/app?sslmode=disable}
     access: read_write
     # If uri is omitted, these fields are combined instead:
     # host: localhost
     # port: 5432
-    # user: postgres
+    # user: dbmcp_app
     # password: ${PGPASSWORD}
     # database: app
     # ssl_mode: disable

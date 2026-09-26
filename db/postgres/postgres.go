@@ -44,11 +44,9 @@ func (a *Adapter) EnsureConnected(ctx context.Context) error {
 	cfg.MaxConnIdleTime = a.Conn.InactivityTimeoutDur
 	cfg.ConnConfig.ConnectTimeout = a.Conn.ConnectTimeoutDur
 	if a.Access() == access.ModeReadOnly {
-		cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
-			_, err := conn.Exec(ctx, "SET default_transaction_read_only = on")
-			return err
-		}
+		cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	}
+	cfg.AfterConnect = a.checkRole
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("postgres connect: %w", err)
@@ -136,7 +134,43 @@ func (a *Adapter) Query(ctx context.Context, sqlText, paramsJSON string) (*db.Qu
 	if err != nil {
 		return nil, err
 	}
-	rows, err := a.pool.Query(ctx, sqlText, args...)
+	// Retain ownership of the physical connection through cleanup. Rolling a
+	// transaction back does not release session advisory locks or every other
+	// session resource created by a SELECT.
+	conn, err := a.pool.Acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Release()
+	if err := a.checkRole(ctx, conn.Conn()); err != nil {
+		return nil, err
+	}
+	tx, err := conn.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		err := tx.Rollback(cleanup)
+		if err == nil {
+			// Keep pgx's prepared statement caches in sync with DISCARD ALL.
+			err = conn.Conn().DeallocateAll(cleanup)
+		}
+		if err == nil {
+			_, err = conn.Exec(cleanup, "DISCARD ALL")
+		}
+		if err != nil {
+			// Never return a session with unknown state to the pool. pgxpool
+			// removes closed connections when Release is called.
+			_ = conn.Conn().Close(cleanup)
+		}
+	}()
+	// Force the extended protocol: the server must accept exactly one statement,
+	// even if the URI requests simple protocol or our classifier misses syntax.
+	// Describe first so JSON objects/arrays use the server-inferred parameter types.
+	args = append([]any{pgx.QueryExecModeDescribeExec}, args...)
+	rows, err := tx.Query(ctx, sqlText, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -159,11 +193,27 @@ func (a *Adapter) Execute(ctx context.Context, sqlText, paramsJSON string) (*db.
 	if err != nil {
 		return nil, err
 	}
-	tag, err := a.pool.Exec(ctx, sqlText, args...)
+	conn, err := a.pool.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &db.ExecResult{RowsAffected: tag.RowsAffected()}, nil
+	defer conn.Release()
+	if err := a.checkRole(ctx, conn.Conn()); err != nil {
+		return nil, err
+	}
+	args = append([]any{pgx.QueryExecModeDescribeExec}, args...)
+	// pgx.Exec falls back to simple protocol for parameterless statements.
+	// Query preserves our explicit protocol choice; Close drains any RETURNING
+	// rows before reading the command tag and final server error.
+	rows, err := conn.Query(ctx, sqlText, args...)
+	if err != nil {
+		return nil, err
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return &db.ExecResult{RowsAffected: rows.CommandTag().RowsAffected()}, nil
 }
 
 // DatabaseInfo is a PostgreSQL database and the schemas it contains.
@@ -241,12 +291,18 @@ func (a *Adapter) schemasInDatabase(ctx context.Context, dbName, current string)
 		return nil, fmt.Errorf("postgres parse uri: %w", err)
 	}
 	cfg.Database = dbName
+	if a.Access() == access.ModeReadOnly {
+		cfg.RuntimeParams["default_transaction_read_only"] = "on"
+	}
 	cfg.ConnectTimeout = a.Conn.ConnectTimeoutDur
 	conn, err := pgx.ConnectConfig(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Close(ctx)
+	if err := a.checkRole(ctx, conn); err != nil {
+		return nil, err
+	}
 	return schemaNames(ctx, conn)
 }
 

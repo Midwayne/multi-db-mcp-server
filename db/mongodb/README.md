@@ -36,6 +36,8 @@ Copy-paste starter: [`examples/mongo-readwrite.yaml`](../../examples/mongo-readw
 
 Write tools are only registered if **some** Mongo connection is `read_write` or `admin`. A `read_only` connection still cannot call them.
 
+`mongo_aggregate` accepts reviewed read stages only, in every access mode. It rejects `$out`, `$merge`, unknown stages, and writes in nested `$lookup`, `$unionWith`, or `$facet` pipelines. MongoDB documents [how output stages write data](https://www.mongodb.com/docs/manual/core/aggregation-pipeline/). Insert, update, and delete also check permissions inside the adapter. Use a MongoDB user with the `read` role on the intended databases as an independent safeguard.
+
 `list_permissions` with `include_server: true` runs Mongo `connectionStatus` on that instance.
 
 ## Tools

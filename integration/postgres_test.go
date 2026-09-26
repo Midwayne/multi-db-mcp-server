@@ -23,11 +23,11 @@ defaults:
 connections:
   - name: pg-analytics
     type: postgres
-    uri: `+pgURI(pg.Port, "analytics")+`
+    uri: `+pgRestrictedURI(pg.Port, "analytics")+`
     access: read_only
   - name: pg-app
     type: postgres
-    uri: `+pgURI(pg.Port, "app")+`
+    uri: `+pgRestrictedURI(pg.Port, "app")+`
     access: read_write
   - name: pg-admin
     type: postgres

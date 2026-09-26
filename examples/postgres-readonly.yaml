@@ -3,5 +3,5 @@
 connections:
   - name: app
     type: postgres
-    uri: ${POSTGRES_URI:-postgres://postgres:postgres@localhost:5432/app?sslmode=disable}
+    uri: ${POSTGRES_URI:-postgres://dbmcp_reader:CHANGE_ME@localhost:5432/app?sslmode=disable}
     access: read_only

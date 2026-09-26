@@ -53,7 +53,7 @@ func registerMongoFind(s *mcpserver.MCPServer, app *App) {
 
 func registerMongoAggregate(s *mcpserver.MCPServer, app *App) {
 	s.AddTool(mcp.NewTool(ToolMongoAggregate,
-		mcp.WithDescription("Run an aggregation pipeline on a MongoDB collection"),
+		mcp.WithDescription("Run a read-only aggregation pipeline on a MongoDB collection; $out and $merge are not allowed"),
 		connectionOption(),
 		mongoDBName(),
 		mongoCollection(),

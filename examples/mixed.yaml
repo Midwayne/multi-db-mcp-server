@@ -8,7 +8,7 @@ defaults:
 connections:
   - name: analytics
     type: postgres
-    uri: ${POSTGRES_URI:-postgres://postgres:postgres@localhost:5432/analytics?sslmode=disable}
+    uri: ${POSTGRES_URI:-postgres://dbmcp_reader:CHANGE_ME@localhost:5432/analytics?sslmode=disable}
     access: read_only
 
   - name: app

@@ -42,7 +42,7 @@ connections:
     type: postgres
     uri: %s
     access: read_write
-`, pgURI(pg.Port, "app"))
+`, pgRestrictedURI(pg.Port, "app"))
 		engineCount++
 	}
 

@@ -168,7 +168,7 @@ func (a *Adapter) Command(ctx context.Context, command string, args []string) (a
 	if command == "" {
 		return nil, fmt.Errorf("command is required")
 	}
-	op := access.ClassifyRedis(command)
+	op := access.ClassifyRedis(command, args...)
 	if !a.Access().Allows(op) {
 		return nil, fmt.Errorf("%s", a.Access().DenyMessage(op))
 	}

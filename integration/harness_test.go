@@ -224,6 +224,10 @@ func pgURI(port uint32, database string) string {
 	return fmt.Sprintf("postgres://postgres:postgres@127.0.0.1:%d/%s?sslmode=disable", port, database)
 }
 
+func pgRestrictedURI(port uint32, database string) string {
+	return fmt.Sprintf("postgres://dbmcp_app:dbmcp_app@127.0.0.1:%d/%s?sslmode=disable", port, database)
+}
+
 func startSharedPostgres() {
 	pgOnce.Do(func() {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -262,9 +266,29 @@ func startSharedPostgres() {
 			return
 		}
 		defer conn.Close(ctx)
+		if _, err := conn.Exec(ctx, "CREATE ROLE dbmcp_app LOGIN PASSWORD 'dbmcp_app'"); err != nil {
+			pgErr = err
+			return
+		}
 		for _, name := range []string{"analytics", "app"} {
 			if _, err := conn.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 				pgErr = fmt.Errorf("create database %s: %w", name, err)
+				return
+			}
+			fixture, err := pgx.Connect(ctx, pgURI(port, name))
+			if err != nil {
+				pgErr = err
+				return
+			}
+			_, err = fixture.Exec(ctx, `
+				GRANT USAGE ON SCHEMA public TO dbmcp_app;
+				ALTER DEFAULT PRIVILEGES IN SCHEMA public
+				 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO dbmcp_app;
+				ALTER DEFAULT PRIVILEGES IN SCHEMA public
+				 GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO dbmcp_app`)
+			fixture.Close(ctx)
+			if err != nil {
+				pgErr = err
 				return
 			}
 		}

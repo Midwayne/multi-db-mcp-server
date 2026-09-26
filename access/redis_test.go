@@ -10,7 +10,7 @@ func TestClassifyRedis(t *testing.T) {
 		want Operation
 	}{
 		{"GET", OpRead},
-		{"get foo", OpRead},
+		{"get foo", OpAdmin},
 		{"HGETALL", OpRead},
 		{"SCAN", OpRead},
 		{"SET", OpWrite},

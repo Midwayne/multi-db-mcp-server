@@ -187,7 +187,7 @@ If `uri` is omitted, build it from discrete fields:
   type: postgres
   host: localhost
   port: 5432
-  user: postgres
+  user: dbmcp_reader
   password: ${PGPASSWORD}
   database: app
   ssl_mode: disable
@@ -202,9 +202,7 @@ If `uri` is omitted, build it from discrete fields:
 | `read_write` | Read plus data changes | DROP/CREATE (Postgres), FLUSHALL (Redis) |
 | `admin` | Everything above plus DDL and dangerous Redis commands | — |
 
-Postgres `read_only` also sets `default_transaction_read_only` on the session.
-
-Prefer a read-only database user **and** `access: read_only` for production analytics.
+Postgres `read_only` uses read-only transactions and refuses elevated database roles. Use restricted database credentials; see [Security and access boundaries](SECURITY.md).
 
 ### Server and defaults
 
@@ -275,8 +273,8 @@ If you omit `-spec`, the server looks for `DBMCP_SPEC`, then `./spec.yaml`, `./s
 | `serve_mode` | When to use it |
 | --- | --- |
 | `stdio` | Cursor, Claude Desktop, and most MCP clients (default) |
-| `http` | Streamable HTTP on `port` |
-| `sse` | Server-sent events on `port` |
+| `http` | Streamable HTTP on `127.0.0.1:port` |
+| `sse` | Server-sent events on `127.0.0.1:port` |
 
 ---
 

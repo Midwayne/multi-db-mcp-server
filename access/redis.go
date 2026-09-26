@@ -18,9 +18,9 @@ var redisReadCommands = map[string]struct{}{
 	"ZSCORE": {}, "ZMSCORE": {}, "ZSCAN": {}, "ZLEXCOUNT": {},
 	"XLEN": {}, "XRANGE": {}, "XREVRANGE": {}, "XINFO": {}, "XPENDING": {}, "XREAD": {},
 	"PING": {}, "ECHO": {}, "INFO": {}, "DBSIZE": {}, "TIME": {}, "LASTSAVE": {},
-	"ROLE": {}, "SLOWLOG": {}, "COMMAND": {}, "OBJECT": {}, "TOUCH": {},
+	"ROLE": {}, "SLOWLOG": {}, "COMMAND": {}, "OBJECT": {},
 	"BITCOUNT": {}, "BITPOS": {}, "GEOHASH": {}, "GEOPOS": {}, "GEODIST": {},
-	"GEOSEARCH": {}, "PFCOUNT": {}, "STRALGO": {}, "JSON.GET": {}, "JSON.TYPE": {},
+	"GEOSEARCH": {}, "STRALGO": {}, "JSON.GET": {}, "JSON.TYPE": {},
 	"JSON.OBJKEYS": {}, "JSON.OBJLEN": {}, "JSON.ARRLEN": {}, "JSON.STRLEN": {},
 	"FT.SEARCH": {}, "FT.INFO": {}, "FT.AGGREGATE": {},
 }
@@ -39,7 +39,7 @@ var redisWriteCommands = map[string]struct{}{
 	"ZADD": {}, "ZINCRBY": {}, "ZREM": {}, "ZREMRANGEBYRANK": {}, "ZREMRANGEBYSCORE": {},
 	"ZREMRANGEBYLEX": {}, "ZUNIONSTORE": {}, "ZINTERSTORE": {}, "ZDIFFSTORE": {}, "ZPOPMIN": {}, "ZPOPMAX": {},
 	"XADD": {}, "XDEL": {}, "XTRIM": {}, "XGROUP": {}, "XACK": {}, "XCLAIM": {}, "XAUTOCLAIM": {}, "XREADGROUP": {},
-	"PFADD": {}, "PFMERGE": {}, "GEOADD": {}, "BITOP": {},
+	"TOUCH": {}, "PFCOUNT": {}, "PFADD": {}, "PFMERGE": {}, "GEOADD": {}, "BITOP": {},
 	"JSON.SET": {}, "JSON.DEL": {}, "JSON.ARRAPPEND": {}, "JSON.ARRINSERT": {},
 	"JSON.ARRPOP": {}, "JSON.ARRTRIM": {}, "JSON.NUMINCRBY": {},
 }
@@ -54,14 +54,30 @@ var redisAdminCommands = map[string]struct{}{
 	"FT.CREATE": {}, "FT.DROPINDEX": {}, "FT.ALTER": {},
 }
 
-// ClassifyRedis returns the operation class of a Redis command name.
-func ClassifyRedis(command string) Operation {
+// ClassifyRedis checks the exact command token and its subcommand arguments.
+func ClassifyRedis(command string, args ...string) Operation {
 	cmd := strings.ToUpper(strings.TrimSpace(command))
 	if cmd == "" {
 		return OpAdmin
 	}
-	if fields := strings.Fields(cmd); len(fields) > 0 {
-		cmd = fields[0]
+	// The adapter sends one command token; embedded arguments are invalid.
+	if len(strings.Fields(cmd)) != 1 {
+		return OpAdmin
+	}
+	// Container commands must be classified by subcommand, failing closed
+	// for missing or future subcommands.
+	if cmd == "COMMAND" && len(args) == 0 {
+		return OpRead
+	}
+	if allowed, ok := redisReadSubcommands[cmd]; ok {
+		if len(args) > 0 {
+			for _, sub := range allowed {
+				if strings.EqualFold(args[0], sub) {
+					return OpRead
+				}
+			}
+		}
+		return OpAdmin
 	}
 	if _, ok := redisReadCommands[cmd]; ok {
 		return OpRead
@@ -73,4 +89,13 @@ func ClassifyRedis(command string) Operation {
 		return OpAdmin
 	}
 	return OpAdmin
+}
+
+var redisReadSubcommands = map[string][]string{
+	"MEMORY":  {"DOCTOR", "HELP", "MALLOC-STATS", "STATS", "USAGE"},
+	"SLOWLOG": {"GET", "LEN", "HELP"},
+	"XINFO":   {"CONSUMERS", "GROUPS", "STREAM", "HELP"},
+	"OBJECT":  {"ENCODING", "FREQ", "IDLETIME", "REFCOUNT", "HELP"},
+	"COMMAND": {"COUNT", "DOCS", "GETKEYS", "GETKEYSANDFLAGS", "INFO", "LIST", "HELP"},
+	"STRALGO": {"LCS"},
 }

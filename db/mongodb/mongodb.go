@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"dbmcp/access"
 	"dbmcp/db"
 	"dbmcp/spec"
 
@@ -173,6 +174,12 @@ func (a *Adapter) Find(ctx context.Context, dbName, collName, filterJSON, projec
 }
 
 func (a *Adapter) Aggregate(ctx context.Context, dbName, collName, pipelineJSON string) (*db.QueryResult, error) {
+	if !a.Access().Allows(access.OpRead) {
+		return nil, fmt.Errorf("%s", a.Access().DenyMessage(access.OpRead))
+	}
+	if err := access.ValidateMongoReadPipeline(pipelineJSON); err != nil {
+		return nil, err
+	}
 	coll, err := a.collection(dbName, collName)
 	if err != nil {
 		return nil, err
@@ -322,6 +329,9 @@ func (a *Adapter) collectionNames(ctx context.Context, dbName string) ([]string,
 }
 
 func (a *Adapter) Insert(ctx context.Context, dbName, collName, documentsJSON string) (*db.ExecResult, error) {
+	if !a.Access().Allows(access.OpWrite) {
+		return nil, fmt.Errorf("%s", a.Access().DenyMessage(access.OpWrite))
+	}
 	coll, err := a.collection(dbName, collName)
 	if err != nil {
 		return nil, err
@@ -338,6 +348,9 @@ func (a *Adapter) Insert(ctx context.Context, dbName, collName, documentsJSON st
 }
 
 func (a *Adapter) Update(ctx context.Context, dbName, collName, filterJSON, updateJSON string, many bool) (*db.ExecResult, error) {
+	if !a.Access().Allows(access.OpWrite) {
+		return nil, fmt.Errorf("%s", a.Access().DenyMessage(access.OpWrite))
+	}
 	coll, err := a.collection(dbName, collName)
 	if err != nil {
 		return nil, err
@@ -371,6 +384,9 @@ func (a *Adapter) Update(ctx context.Context, dbName, collName, filterJSON, upda
 }
 
 func (a *Adapter) Delete(ctx context.Context, dbName, collName, filterJSON string, many bool) (*db.ExecResult, error) {
+	if !a.Access().Allows(access.OpWrite) {
+		return nil, fmt.Errorf("%s", a.Access().DenyMessage(access.OpWrite))
+	}
 	coll, err := a.collection(dbName, collName)
 	if err != nil {
 		return nil, err

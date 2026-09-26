@@ -51,15 +51,15 @@ func main() {
 }
 
 func serve(s *mcpserver.MCPServer, cfg *spec.Spec) error {
-	address := fmt.Sprintf(":%d", cfg.Server.Port)
+	address := fmt.Sprintf("127.0.0.1:%d", cfg.Server.Port)
 	switch strings.ToLower(cfg.Server.ServeMode) {
 	case "stdio":
 		return mcpserver.ServeStdio(s)
 	case "http":
-		fmt.Fprintf(os.Stderr, "Listening on http://localhost%s\n", address)
+		fmt.Fprintf(os.Stderr, "Listening on http://%s\n", address)
 		return mcpserver.NewStreamableHTTPServer(s).Start(address)
 	case "sse":
-		fmt.Fprintf(os.Stderr, "Listening on http://localhost%s\n", address)
+		fmt.Fprintf(os.Stderr, "Listening on http://%s\n", address)
 		return mcpserver.NewSSEServer(s).Start(address)
 	default:
 		return fmt.Errorf("invalid serve_mode %q", cfg.Server.ServeMode)
