@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
-	"sort"
-	"strings"
 	"sync"
 
 	"dbmcp/access"
@@ -268,69 +265,6 @@ func (a *Adapter) Schema(ctx context.Context, dbName, collName string, sample in
 	return schema, nil
 }
 
-func (a *Adapter) Stats(ctx context.Context, dbName string) (bson.M, error) {
-	resolved, err := a.ResolveDatabase(dbName)
-	if err != nil {
-		return nil, err
-	}
-	var stats bson.M
-	err = a.client.Database(resolved).RunCommand(ctx, bson.D{{Key: "dbStats", Value: 1}}).Decode(&stats)
-	return stats, err
-}
-
-// DatabaseInfo is a MongoDB database and the collections it contains.
-type DatabaseInfo struct {
-	Name        string   `json:"name"`
-	Collections []string `json:"collections"`
-}
-
-func (a *Adapter) ListDatabases(ctx context.Context) ([]DatabaseInfo, error) {
-	return a.listDatabasesWithCollections(ctx)
-}
-
-func (a *Adapter) ListCollections(ctx context.Context, dbName string) ([]string, error) {
-	resolved, err := a.ResolveDatabase(dbName)
-	if err != nil {
-		return nil, err
-	}
-	return a.collectionNames(ctx, resolved)
-}
-
-func (a *Adapter) listDatabasesWithCollections(ctx context.Context) ([]DatabaseInfo, error) {
-	if a.client == nil {
-		return nil, fmt.Errorf("mongodb client is not connected")
-	}
-	dbNames, err := a.client.ListDatabaseNames(ctx, bson.D{})
-	if err != nil {
-		return nil, err
-	}
-	sort.Strings(dbNames)
-	out := make([]DatabaseInfo, 0, len(dbNames))
-	for _, name := range dbNames {
-		cols, err := a.collectionNames(ctx, name)
-		if err != nil {
-			cols = []string{}
-		}
-		out = append(out, DatabaseInfo{Name: name, Collections: cols})
-	}
-	return out, nil
-}
-
-func (a *Adapter) collectionNames(ctx context.Context, dbName string) ([]string, error) {
-	if a.client == nil {
-		return nil, fmt.Errorf("mongodb client is not connected")
-	}
-	cols, err := a.client.Database(dbName).ListCollectionNames(ctx, bson.D{})
-	if err != nil {
-		return nil, err
-	}
-	if cols == nil {
-		cols = []string{}
-	}
-	sort.Strings(cols)
-	return cols, nil
-}
-
 func (a *Adapter) Insert(ctx context.Context, dbName, collName, documentsJSON string) (*db.ExecResult, error) {
 	if !a.Access().Allows(access.OpWrite) {
 		return nil, fmt.Errorf("%s", a.Access().DenyMessage(access.OpWrite))
@@ -413,90 +347,4 @@ func (a *Adapter) Delete(ctx context.Context, dbName, collName, filterJSON strin
 		return nil, err
 	}
 	return &db.ExecResult{Deleted: result.DeletedCount, RowsAffected: result.DeletedCount}, nil
-}
-
-func (a *Adapter) Landscape(ctx context.Context) (any, error) {
-	if err := a.EnsureConnected(ctx); err != nil {
-		return nil, err
-	}
-	dbs, err := a.listDatabasesWithCollections(ctx)
-	if err != nil {
-		if a.Conn.Database == "" {
-			return nil, err
-		}
-		cols, colErr := a.ListCollections(ctx, a.Conn.Database)
-		if colErr != nil {
-			cols = []string{}
-		}
-		dbs = []DatabaseInfo{{Name: a.Conn.Database, Collections: cols}}
-	}
-	hostData := make(map[string][]string, len(dbs))
-	for _, info := range dbs {
-		hostData[info.Name] = info.Collections
-	}
-	return hostData, nil
-}
-
-func parseMap(raw string, empty bson.M) (bson.M, error) {
-	if raw == "" {
-		return empty, nil
-	}
-	var m bson.M
-	if err := json.Unmarshal([]byte(raw), &m); err != nil {
-		return nil, err
-	}
-	return m, nil
-}
-
-func parseDocuments(raw string) ([]any, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil, fmt.Errorf("documents are required")
-	}
-	if raw[0] == '[' {
-		var docs []any
-		if err := json.Unmarshal([]byte(raw), &docs); err != nil {
-			return nil, fmt.Errorf("invalid documents array: %w", err)
-		}
-		if len(docs) == 0 {
-			return nil, fmt.Errorf("documents array is empty")
-		}
-		return docs, nil
-	}
-	var doc any
-	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
-		return nil, fmt.Errorf("invalid document: %w", err)
-	}
-	return []any{doc}, nil
-}
-
-func toAny(docs []bson.M) []any {
-	out := make([]any, len(docs))
-	for i, d := range docs {
-		out[i] = d
-	}
-	return out
-}
-
-func clampLimit(limit, max int) int {
-	if max <= 0 {
-		return limit
-	}
-	if limit <= 0 || limit > max {
-		return max
-	}
-	return limit
-}
-
-func limitPipeline(pipeline []bson.M, max int) []bson.M {
-	if max <= 0 {
-		return pipeline
-	}
-	// Ask the server for one extra document to detect truncation without
-	// materializing an unbounded cursor in the MCP process.
-	fetchLimit := max
-	if fetchLimit < math.MaxInt {
-		fetchLimit++
-	}
-	return append(pipeline, bson.M{"$limit": int64(fetchLimit)})
 }
