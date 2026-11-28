@@ -42,25 +42,25 @@
   "list_permissions": [
     {
       "access": "read_only",
-      "allowed_tools": [
-        "list_connections",
-        "list_permissions",
-        "ping",
-        "landscape",
-        "postgres_query",
-        "postgres_list_databases",
-        "postgres_list_schemas",
-        "postgres_list_tables",
-        "postgres_describe_table",
-        "postgres_stats"
-      ],
+      "allowed_tools": {
+        "landscape": true,
+        "list_connections": true,
+        "list_permissions": true,
+        "ping": true,
+        "postgres_describe_table": true,
+        "postgres_list_databases": true,
+        "postgres_list_schemas": true,
+        "postgres_list_tables": true,
+        "postgres_query": true,
+        "postgres_stats": true
+      },
       "can_admin": false,
       "can_read": true,
       "can_write": false,
       "connection": "analytics",
-      "denied_tools": [
-        "postgres_execute"
-      ],
+      "denied_tools": {
+        "postgres_execute": true
+      },
       "max_rows": 200,
       "operations": [
         "read"
@@ -70,29 +70,29 @@
     },
     {
       "access": "read_write",
-      "allowed_tools": [
-        "list_connections",
-        "list_permissions",
-        "ping",
-        "landscape",
-        "mongo_find",
-        "mongo_aggregate",
-        "mongo_count",
-        "mongo_list_databases",
-        "mongo_list_collections",
-        "mongo_indexes",
-        "mongo_schema",
-        "mongo_stats",
-        "mongo_insert",
-        "mongo_update",
-        "mongo_delete"
-      ],
+      "allowed_tools": {
+        "landscape": true,
+        "list_connections": true,
+        "list_permissions": true,
+        "mongo_aggregate": true,
+        "mongo_count": true,
+        "mongo_delete": true,
+        "mongo_find": true,
+        "mongo_indexes": true,
+        "mongo_insert": true,
+        "mongo_list_collections": true,
+        "mongo_list_databases": true,
+        "mongo_schema": true,
+        "mongo_stats": true,
+        "mongo_update": true,
+        "ping": true
+      },
       "can_admin": false,
       "can_read": true,
       "can_write": true,
       "connection": "app",
       "database": "app",
-      "denied_tools": [],
+      "denied_tools": {},
       "max_rows": 200,
       "operations": [
         "read",
@@ -103,24 +103,24 @@
     },
     {
       "access": "read_only",
-      "allowed_tools": [
-        "list_connections",
-        "list_permissions",
-        "ping",
-        "landscape",
-        "redis_command",
-        "redis_get",
-        "redis_scan",
-        "redis_info"
-      ],
+      "allowed_tools": {
+        "landscape": true,
+        "list_connections": true,
+        "list_permissions": true,
+        "ping": true,
+        "redis_command": true,
+        "redis_get": true,
+        "redis_info": true,
+        "redis_scan": true
+      },
       "can_admin": false,
       "can_read": true,
       "can_write": false,
       "connection": "cache",
-      "denied_tools": [
-        "redis_set",
-        "redis_delete"
-      ],
+      "denied_tools": {
+        "redis_delete": true,
+        "redis_set": true
+      },
       "max_rows": 200,
       "notes": [
         "redis_command is listed as a read tool; write and admin Redis commands are still blocked unless this connection's access mode allows them"
