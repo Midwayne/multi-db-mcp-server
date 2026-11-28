@@ -126,7 +126,7 @@ func TestExampleSpecsExposeSameMCPSurface(t *testing.T) {
 				"tools":            compatTools(t, cl),
 				"resources":        compatResources(t, cl),
 				"list_connections": compatToolJSON(t, cl, ToolListConnections),
-				"list_permissions": compatToolJSON(t, cl, ToolListPermissions),
+				"list_permissions": toolListsAsSets(compatToolJSON(t, cl, ToolListPermissions)),
 			}
 
 			golden.Check(t, filepath.Join("testdata", "compat", name+".json"), snapshot)
@@ -179,4 +179,28 @@ func compatToolJSON(t *testing.T, cl *mcpclient.Client, tool string) any {
 	}
 
 	return out
+}
+
+// toolListsAsSets turns allowed_tools and denied_tools into {tool: true}
+// objects. They list the whole tool catalog, so a new tool is an addition to
+// the set, not a change to an existing entry.
+func toolListsAsSets(reports any) any {
+	list, _ := reports.([]any)
+	for _, item := range list {
+		report, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+
+		for _, key := range []string{"allowed_tools", "denied_tools"} {
+			names, _ := report[key].([]any)
+			set := make(map[string]any, len(names))
+			for _, name := range names {
+				set[name.(string)] = true
+			}
+			report[key] = set
+		}
+	}
+
+	return reports
 }

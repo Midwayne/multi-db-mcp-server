@@ -23,25 +23,25 @@
   "list_permissions": [
     {
       "access": "read_only",
-      "allowed_tools": [
-        "list_connections",
-        "list_permissions",
-        "ping",
-        "landscape",
-        "postgres_query",
-        "postgres_list_databases",
-        "postgres_list_schemas",
-        "postgres_list_tables",
-        "postgres_describe_table",
-        "postgres_stats"
-      ],
+      "allowed_tools": {
+        "landscape": true,
+        "list_connections": true,
+        "list_permissions": true,
+        "ping": true,
+        "postgres_describe_table": true,
+        "postgres_list_databases": true,
+        "postgres_list_schemas": true,
+        "postgres_list_tables": true,
+        "postgres_query": true,
+        "postgres_stats": true
+      },
       "can_admin": false,
       "can_read": true,
       "can_write": false,
       "connection": "app",
-      "denied_tools": [
-        "postgres_execute"
-      ],
+      "denied_tools": {
+        "postgres_execute": true
+      },
       "max_rows": 200,
       "operations": [
         "read"
