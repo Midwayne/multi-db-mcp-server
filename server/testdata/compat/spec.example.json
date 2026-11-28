@@ -1,0 +1,792 @@
+{
+  "capabilities": {
+    "resources": {
+      "listChanged": true,
+      "subscribe": true
+    },
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "instructions": "Multi-Database MCP is a multi-database MCP server. Every spec connection is reachable by its name. Start with list_connections or list_permissions (omit connection for all databases, or pass connection for one). Then call engine tools with that connection name. Access modes (read_only, read_write, admin) are enforced per connection.",
+  "list_connections": [
+    {
+      "access": "read_only",
+      "can_admin": false,
+      "can_read": true,
+      "can_write": false,
+      "database": "app",
+      "name": "local-mongo",
+      "ready": true,
+      "type": "mongodb"
+    },
+    {
+      "access": "read_write",
+      "can_admin": false,
+      "can_read": true,
+      "can_write": true,
+      "name": "analytics",
+      "ready": true,
+      "type": "postgres"
+    },
+    {
+      "access": "read_only",
+      "can_admin": false,
+      "can_read": true,
+      "can_write": false,
+      "name": "cache",
+      "ready": true,
+      "type": "redis"
+    }
+  ],
+  "list_permissions": [
+    {
+      "access": "read_only",
+      "allowed_tools": [
+        "list_connections",
+        "list_permissions",
+        "ping",
+        "landscape",
+        "mongo_find",
+        "mongo_aggregate",
+        "mongo_count",
+        "mongo_list_databases",
+        "mongo_list_collections",
+        "mongo_indexes",
+        "mongo_schema",
+        "mongo_stats"
+      ],
+      "can_admin": false,
+      "can_read": true,
+      "can_write": false,
+      "connection": "local-mongo",
+      "database": "app",
+      "denied_tools": [
+        "mongo_insert",
+        "mongo_update",
+        "mongo_delete"
+      ],
+      "max_rows": 200,
+      "operations": [
+        "read"
+      ],
+      "ready": true,
+      "type": "mongodb"
+    },
+    {
+      "access": "read_write",
+      "allowed_tools": [
+        "list_connections",
+        "list_permissions",
+        "ping",
+        "landscape",
+        "postgres_query",
+        "postgres_execute",
+        "postgres_list_databases",
+        "postgres_list_schemas",
+        "postgres_list_tables",
+        "postgres_describe_table",
+        "postgres_stats"
+      ],
+      "can_admin": false,
+      "can_read": true,
+      "can_write": true,
+      "connection": "analytics",
+      "denied_tools": [],
+      "max_rows": 200,
+      "notes": [
+        "postgres_execute allows DML (INSERT/UPDATE/DELETE); DDL such as CREATE/DROP requires admin access"
+      ],
+      "operations": [
+        "read",
+        "write"
+      ],
+      "ready": true,
+      "type": "postgres"
+    },
+    {
+      "access": "read_only",
+      "allowed_tools": [
+        "list_connections",
+        "list_permissions",
+        "ping",
+        "landscape",
+        "redis_command",
+        "redis_get",
+        "redis_scan",
+        "redis_info"
+      ],
+      "can_admin": false,
+      "can_read": true,
+      "can_write": false,
+      "connection": "cache",
+      "denied_tools": [
+        "redis_set",
+        "redis_delete"
+      ],
+      "max_rows": 200,
+      "notes": [
+        "redis_command is listed as a read tool; write and admin Redis commands are still blocked unless this connection's access mode allows them"
+      ],
+      "operations": [
+        "read"
+      ],
+      "ready": true,
+      "type": "redis"
+    }
+  ],
+  "resources": {
+    "config://db": {
+      "description": "Configured connections and a namespace overview for each database.",
+      "mimeType": "application/json",
+      "name": "Database landscape",
+      "uri": "config://db"
+    }
+  },
+  "server": {
+    "name": "Multi-Database MCP",
+    "version": "0.1.0"
+  },
+  "tools": {
+    "landscape": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Overview of namespaces for every connected database (Mongo collections, Postgres tables, Redis keyspace)",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "landscape"
+    },
+    "list_connections": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List every database defined in the spec file: name, engine type, access mode (read_only/read_write/admin), and can_read/can_write/can_admin flags. Use the name as the connection argument on later tools.",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_connections"
+    },
+    "list_permissions": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "View permissions for one database or every database in the spec: access mode, allowed/denied tools, and optional live server identity. Omit connection to list all.",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Spec connection name. Omit to view permissions for every database.",
+            "type": "string"
+          },
+          "include_server": {
+            "description": "If true, connect and include live engine identity/privileges (Mongo connectionStatus, Postgres role flags, Redis ACL user). Defaults to false.",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_permissions"
+    },
+    "mongo_aggregate": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Run a read-only aggregation pipeline on a MongoDB collection; $out and $merge are not allowed",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "pipeline": {
+            "description": "JSON array aggregation pipeline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name",
+          "pipeline"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_aggregate"
+    },
+    "mongo_count": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Count documents in a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "filter": {
+            "description": "JSON query filter. Defaults to {}.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_count"
+    },
+    "mongo_find": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Find documents in a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "filter": {
+            "description": "JSON query filter. Defaults to {}.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum documents to return",
+            "type": "number"
+          },
+          "projection": {
+            "description": "JSON projection",
+            "type": "string"
+          },
+          "skip": {
+            "description": "Number of documents to skip",
+            "type": "number"
+          },
+          "sort": {
+            "description": "JSON sort document",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_find"
+    },
+    "mongo_indexes": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List indexes on a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_indexes"
+    },
+    "mongo_list_collections": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List collections in a MongoDB database",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_list_collections"
+    },
+    "mongo_list_databases": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List databases on a MongoDB connection and the collections in each database",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_list_databases"
+    },
+    "mongo_schema": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Infer a MongoDB collection schema by sampling documents",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "sample": {
+            "description": "Number of documents to sample. Defaults to 10.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_schema"
+    },
+    "mongo_stats": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Get MongoDB database statistics",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_stats"
+    },
+    "ping": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Ping a named database connection to verify it is reachable",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "ping"
+    },
+    "postgres_describe_table": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Describe columns of a PostgreSQL table",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "schema": {
+            "description": "Schema name. Defaults to public.",
+            "type": "string"
+          },
+          "table": {
+            "description": "Table name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "table"
+        ],
+        "type": "object"
+      },
+      "name": "postgres_describe_table"
+    },
+    "postgres_execute": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Run a write SQL statement (INSERT/UPDATE/DELETE) against PostgreSQL. DDL requires admin access.",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "params": {
+            "description": "JSON array of bind parameters",
+            "type": "string"
+          },
+          "sql": {
+            "description": "SQL statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "sql"
+        ],
+        "type": "object"
+      },
+      "name": "postgres_execute"
+    },
+    "postgres_list_databases": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List PostgreSQL databases and the schemas in each database",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "postgres_list_databases"
+    },
+    "postgres_list_schemas": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List PostgreSQL schemas",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "postgres_list_schemas"
+    },
+    "postgres_list_tables": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List PostgreSQL tables, optionally filtered by schema",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "schema": {
+            "description": "Schema name. If omitted, all non-system schemas are listed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "postgres_list_tables"
+    },
+    "postgres_query": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Run a read-only SQL statement (SELECT/WITH/EXPLAIN/SHOW) against PostgreSQL",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "params": {
+            "description": "JSON array of bind parameters, e.g. [1, \"active\"]",
+            "type": "string"
+          },
+          "sql": {
+            "description": "SQL statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "sql"
+        ],
+        "type": "object"
+      },
+      "name": "postgres_query"
+    },
+    "postgres_stats": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Get PostgreSQL database size, user, and version",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "postgres_stats"
+    },
+    "redis_command": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Run a Redis command. Read-only connections may only run read commands; FLUSHALL and similar require admin.",
+      "inputSchema": {
+        "properties": {
+          "args": {
+            "description": "Command arguments",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "command": {
+            "description": "Redis command name, e.g. GET, HGETALL, SET",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "command"
+        ],
+        "type": "object"
+      },
+      "name": "redis_command"
+    },
+    "redis_get": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "GET a Redis string key",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "key": {
+            "description": "Key name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "redis_get"
+    },
+    "redis_info": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Return Redis INFO output, optionally for one section",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "section": {
+            "description": "Optional INFO section, e.g. server, memory, keyspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "redis_info"
+    },
+    "redis_scan": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "SCAN Redis keys matching a pattern",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "count": {
+            "description": "HINT count per SCAN iteration",
+            "type": "number"
+          },
+          "pattern": {
+            "description": "MATCH pattern. Defaults to *.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "redis_scan"
+    }
+  }
+}

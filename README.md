@@ -325,3 +325,7 @@ go test ./...
 go test -short ./...   # skip live integration engines
 ```
 
+### Compatibility snapshots
+
+`spec/testdata/golden/` and `server/testdata/compat/` record how every shipped spec (`spec.example.yaml`, `examples/*.yaml`) loads today and what an MCP client sees: server info, tools and their schemas, resources, and the `list_connections` / `list_permissions` results. The check allows additions (a new tool, a new key) and fails on anything removed or changed. Regenerate with `go test ./spec/ ./server/ -update` only for a deliberate change to existing behaviour, and review the diff.
+
