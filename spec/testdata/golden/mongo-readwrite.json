@@ -1,0 +1,54 @@
+{
+  "Connections": [
+    {
+      "Access": "read_write",
+      "AccessMode": "read_write",
+      "ConnectOnStart": null,
+      "ConnectOnStartVal": true,
+      "ConnectTimeout": "",
+      "ConnectTimeoutDur": "10s",
+      "Database": "app",
+      "Enabled": null,
+      "EnabledVal": true,
+      "FailOnConnectError": null,
+      "FailOnConnectErrorVal": true,
+      "Host": "",
+      "InactivityTimeout": "",
+      "InactivityTimeoutDur": "30m0s",
+      "MaxRows": 0,
+      "MaxRowsVal": 200,
+      "Name": "app",
+      "Options": {},
+      "Password": "",
+      "Port": 0,
+      "RedisDB": 0,
+      "SSLMode": "",
+      "Tools": {
+        "Exclude": [],
+        "Include": []
+      },
+      "Type": "mongodb",
+      "TypeNormalized": "mongodb",
+      "URI": "mongodb://localhost:27017",
+      "User": ""
+    }
+  ],
+  "Defaults": {
+    "Access": "read_only",
+    "ConnectOnStart": null,
+    "ConnectTimeout": "",
+    "FailOnConnectError": null,
+    "InactivityTimeout": "",
+    "MaxRows": 200
+  },
+  "Server": {
+    "Name": "Multi-Database MCP",
+    "Port": 8080,
+    "ServeMode": "stdio",
+    "Version": "0.1.0"
+  },
+  "Tools": {
+    "Exclude": [],
+    "Include": []
+  }
+}

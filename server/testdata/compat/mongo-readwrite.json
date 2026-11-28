@@ -1,0 +1,532 @@
+{
+  "capabilities": {
+    "resources": {
+      "listChanged": true,
+      "subscribe": true
+    },
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "instructions": "Multi-Database MCP is a multi-database MCP server. Every spec connection is reachable by its name. Start with list_connections or list_permissions (omit connection for all databases, or pass connection for one). Then call engine tools with that connection name. Access modes (read_only, read_write, admin) are enforced per connection.",
+  "list_connections": [
+    {
+      "access": "read_write",
+      "can_admin": false,
+      "can_read": true,
+      "can_write": true,
+      "database": "app",
+      "name": "app",
+      "ready": true,
+      "type": "mongodb"
+    }
+  ],
+  "list_permissions": [
+    {
+      "access": "read_write",
+      "allowed_tools": [
+        "list_connections",
+        "list_permissions",
+        "ping",
+        "landscape",
+        "mongo_find",
+        "mongo_aggregate",
+        "mongo_count",
+        "mongo_list_databases",
+        "mongo_list_collections",
+        "mongo_indexes",
+        "mongo_schema",
+        "mongo_stats",
+        "mongo_insert",
+        "mongo_update",
+        "mongo_delete"
+      ],
+      "can_admin": false,
+      "can_read": true,
+      "can_write": true,
+      "connection": "app",
+      "database": "app",
+      "denied_tools": [],
+      "max_rows": 200,
+      "operations": [
+        "read",
+        "write"
+      ],
+      "ready": true,
+      "type": "mongodb"
+    }
+  ],
+  "resources": {
+    "config://db": {
+      "description": "Configured connections and a namespace overview for each database.",
+      "mimeType": "application/json",
+      "name": "Database landscape",
+      "uri": "config://db"
+    }
+  },
+  "server": {
+    "name": "Multi-Database MCP",
+    "version": "0.1.0"
+  },
+  "tools": {
+    "landscape": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Overview of namespaces for every connected database (Mongo collections, Postgres tables, Redis keyspace)",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "landscape"
+    },
+    "list_connections": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List every database defined in the spec file: name, engine type, access mode (read_only/read_write/admin), and can_read/can_write/can_admin flags. Use the name as the connection argument on later tools.",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_connections"
+    },
+    "list_permissions": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "View permissions for one database or every database in the spec: access mode, allowed/denied tools, and optional live server identity. Omit connection to list all.",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Spec connection name. Omit to view permissions for every database.",
+            "type": "string"
+          },
+          "include_server": {
+            "description": "If true, connect and include live engine identity/privileges (Mongo connectionStatus, Postgres role flags, Redis ACL user). Defaults to false.",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_permissions"
+    },
+    "mongo_aggregate": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Run a read-only aggregation pipeline on a MongoDB collection; $out and $merge are not allowed",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "pipeline": {
+            "description": "JSON array aggregation pipeline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name",
+          "pipeline"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_aggregate"
+    },
+    "mongo_count": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Count documents in a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "filter": {
+            "description": "JSON query filter. Defaults to {}.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_count"
+    },
+    "mongo_delete": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Delete documents from a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "filter": {
+            "description": "JSON filter selecting documents to delete",
+            "type": "string"
+          },
+          "many": {
+            "description": "If true, delete all matches. Defaults to false.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name",
+          "filter"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_delete"
+    },
+    "mongo_find": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Find documents in a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "filter": {
+            "description": "JSON query filter. Defaults to {}.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum documents to return",
+            "type": "number"
+          },
+          "projection": {
+            "description": "JSON projection",
+            "type": "string"
+          },
+          "skip": {
+            "description": "Number of documents to skip",
+            "type": "number"
+          },
+          "sort": {
+            "description": "JSON sort document",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_find"
+    },
+    "mongo_indexes": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List indexes on a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_indexes"
+    },
+    "mongo_insert": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Insert one JSON document or an array of documents into a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "documents": {
+            "description": "JSON object or array of objects to insert",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name",
+          "documents"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_insert"
+    },
+    "mongo_list_collections": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List collections in a MongoDB database",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_list_collections"
+    },
+    "mongo_list_databases": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "List databases on a MongoDB connection and the collections in each database",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_list_databases"
+    },
+    "mongo_schema": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Infer a MongoDB collection schema by sampling documents",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "sample": {
+            "description": "Number of documents to sample. Defaults to 10.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_schema"
+    },
+    "mongo_stats": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Get MongoDB database statistics",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_stats"
+    },
+    "mongo_update": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Update documents in a MongoDB collection",
+      "inputSchema": {
+        "properties": {
+          "collection_name": {
+            "description": "Collection name",
+            "type": "string"
+          },
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          },
+          "db_name": {
+            "description": "Database name. Defaults to the connection's database if set.",
+            "type": "string"
+          },
+          "filter": {
+            "description": "JSON filter selecting documents to update",
+            "type": "string"
+          },
+          "many": {
+            "description": "If true, update all matches. Defaults to false.",
+            "type": "boolean"
+          },
+          "update": {
+            "description": "JSON update document, e.g. {\"$set\":{\"status\":\"done\"}}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "collection_name",
+          "filter",
+          "update"
+        ],
+        "type": "object"
+      },
+      "name": "mongo_update"
+    },
+    "ping": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Ping a named database connection to verify it is reachable",
+      "inputSchema": {
+        "properties": {
+          "connection": {
+            "description": "Name of the connection as declared in the spec file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "name": "ping"
+    }
+  }
+}
