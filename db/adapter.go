@@ -23,6 +23,8 @@ type Adapter interface {
 	Access() access.Mode
 	MaxRows() int
 	DefaultDatabase() string
+	Team() string
+	Description() string
 	ToolAllowed(tool string) bool
 
 	EnsureConnected(ctx context.Context) error
@@ -48,7 +50,24 @@ type Info struct {
 	CanAdmin bool        `json:"can_admin"`
 	Database string      `json:"database,omitempty"`
 	Ready    bool        `json:"ready"`
+
+	Team        string `json:"team,omitempty"`
+	Description string `json:"description,omitempty"`
+	Status      Status `json:"status"`
+	Error       string `json:"error,omitempty"`
 }
+
+// Status is a connection's state as last observed by the registry.
+type Status string
+
+const (
+	// StatusConnected means the connection is open.
+	StatusConnected Status = "connected"
+	// StatusUnavailable means the last attempt to connect failed; Error says why.
+	StatusUnavailable Status = "unavailable"
+	// StatusIdle means no connection has been attempted yet (connect_on_start: false).
+	StatusIdle Status = "idle"
+)
 
 func ToJSON(v any) (string, error) {
 	b, err := json.MarshalIndent(v, "", "  ")

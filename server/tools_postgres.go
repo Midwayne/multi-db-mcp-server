@@ -109,6 +109,29 @@ func registerPostgresListTables(s *mcpserver.MCPServer, app *App) {
 	})
 }
 
+func registerPostgresListIndexes(s *mcpserver.MCPServer, app *App) {
+	s.AddTool(mcp.NewTool(ToolPostgresListIndexes,
+		mcp.WithDescription("List indexes on a PostgreSQL table: name, method, key columns in order, unique/primary flags, partial predicate and definition. Use it to filter and join on indexed columns."),
+		connectionOption(),
+		mcp.WithString("table", mcp.Required(), mcp.Description("Table name")),
+		mcp.WithString("schema", mcp.Description("Schema name. Defaults to public.")),
+	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		pg, res := app.requirePostgres(ctx, request, ToolPostgresListIndexes, access.OpRead)
+		if res != nil {
+			return res, nil
+		}
+		table, err := request.RequireString("table")
+		if err != nil {
+			return errResult(err)
+		}
+		rows, err := pg.ListIndexes(ctx, request.GetString("schema", ""), table)
+		if err != nil {
+			return errResult(err)
+		}
+		return jsonResult(rows)
+	})
+}
+
 func registerPostgresDescribeTable(s *mcpserver.MCPServer, app *App) {
 	s.AddTool(mcp.NewTool(ToolPostgresDescribeTable,
 		mcp.WithDescription("Describe columns of a PostgreSQL table"),
@@ -169,5 +192,6 @@ func init() {
 		toolSpec{Name: ToolPostgresListTables, DBType: db.TypePostgres, Op: access.OpRead, Register: registerPostgresListTables},
 		toolSpec{Name: ToolPostgresDescribeTable, DBType: db.TypePostgres, Op: access.OpRead, Register: registerPostgresDescribeTable},
 		toolSpec{Name: ToolPostgresStats, DBType: db.TypePostgres, Op: access.OpRead, Register: registerPostgresStats},
+		toolSpec{Name: ToolPostgresListIndexes, DBType: db.TypePostgres, Op: access.OpRead, Register: registerPostgresListIndexes},
 	)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"dbmcp/db"
+	"dbmcp/spec"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -14,6 +15,18 @@ func registerListConnections(s *server.MCPServer, app *App) {
 		mcp.WithDescription("List every database defined in the spec file: name, engine type, access mode (read_only/read_write/admin), and can_read/can_write/can_admin flags. Use the name as the connection argument on later tools."),
 	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return jsonResult(app.Registry.List())
+	})
+}
+
+func registerListSpecErrors(s *server.MCPServer, app *App) {
+	s.AddTool(mcp.NewTool(ToolListSpecErrors,
+		mcp.WithDescription("List team spec files in the spec directory that failed to load and were skipped, with the error for each. An empty list means every team loaded."),
+	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		errs := app.FileErrors
+		if errs == nil {
+			errs = []spec.FileError{}
+		}
+		return jsonResult(errs)
 	})
 }
 

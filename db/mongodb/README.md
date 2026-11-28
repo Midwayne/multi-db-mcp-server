@@ -54,6 +54,7 @@ Every tool requires `connection`. `db_name` defaults to the connection’s `data
 | `mongo_list_databases` | — | List databases on the server and the collections in each. |
 | `mongo_list_collections` | optional `db_name` | List collections in a database. |
 | `mongo_indexes` | `collection_name`, optional `db_name` | List indexes. |
+| `mongo_explain` | `collection_name`, optional `db_name`, and either `filter` / `sort` / `projection` or `pipeline` | Query plan for a find or aggregation, without running it (`queryPlanner` verbosity). `IXSCAN` means an index is used, `COLLSCAN` a full scan. Pipelines follow the same read-only stage rules as `mongo_aggregate`. |
 | `mongo_schema` | `collection_name`, optional `db_name`, `sample` | Infer field types by sampling documents (default 10). |
 | `mongo_stats` | optional `db_name` | `dbStats` for the database. |
 

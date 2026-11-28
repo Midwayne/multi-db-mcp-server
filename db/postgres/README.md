@@ -58,6 +58,7 @@ Every tool requires `connection`. Query rows are capped by `max_rows` (default 2
 | `postgres_list_tables` | optional `schema` | List tables (excludes `pg_catalog` / `information_schema`). |
 | `postgres_describe_table` | `table`, optional `schema` (default `public`) | Column names, types, nullability, defaults. |
 | `postgres_stats` | — | Current database, user, version, and size. |
+| `postgres_list_indexes` | `table`, optional `schema` (default `public`) | Indexes on a table: name, method, key columns in order, unique/primary flags, partial predicate, definition. |
 
 Shared MCP tools that also apply: `list_connections`, `list_permissions`, `ping`, `landscape` (schema → tables).
 

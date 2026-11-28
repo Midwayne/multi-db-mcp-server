@@ -14,6 +14,7 @@ const (
 	ToolListPermissions = "list_permissions"
 	ToolPing            = "ping"
 	ToolLandscape       = "landscape"
+	ToolListSpecErrors  = "list_spec_errors"
 
 	ToolMongoFind            = "mongo_find"
 	ToolMongoAggregate       = "mongo_aggregate"
@@ -21,6 +22,7 @@ const (
 	ToolMongoListDatabases   = "mongo_list_databases"
 	ToolMongoListCollections = "mongo_list_collections"
 	ToolMongoIndexes         = "mongo_indexes"
+	ToolMongoExplain         = "mongo_explain"
 	ToolMongoSchema          = "mongo_schema"
 	ToolMongoStats           = "mongo_stats"
 	ToolMongoInsert          = "mongo_insert"
@@ -34,6 +36,7 @@ const (
 	ToolPostgresListTables    = "postgres_list_tables"
 	ToolPostgresDescribeTable = "postgres_describe_table"
 	ToolPostgresStats         = "postgres_stats"
+	ToolPostgresListIndexes   = "postgres_list_indexes"
 
 	ToolRedisCommand = "redis_command"
 	ToolRedisGet     = "redis_get"
@@ -49,6 +52,9 @@ type toolSpec struct {
 	Op       access.Operation
 	Register func(s *server.MCPServer, app *App)
 	Note     func(adapter db.Adapter, allowed bool) string
+	// Available, when set, hides the tool unless it returns true (for
+	// example, tools that exist only in spec-directory mode).
+	Available func(app *App) bool
 }
 
 var (
@@ -70,19 +76,23 @@ func commonTools() []toolSpec {
 		{Name: ToolListPermissions, Op: access.OpRead, Register: registerListPermissions},
 		{Name: ToolPing, Op: access.OpRead, Register: registerPing},
 		{Name: ToolLandscape, Op: access.OpRead, Register: registerLandscape},
+		{Name: ToolListSpecErrors, Op: access.OpRead, Register: registerListSpecErrors, Available: (*App).DirMode},
 	}
 }
 
 func catalog() []toolSpec {
 	engineToolsMu.Lock()
 	defer engineToolsMu.Unlock()
-	out := make([]toolSpec, 0, 4+len(engineTools))
+	out := make([]toolSpec, 0, 5+len(engineTools))
 	out = append(out, commonTools()...)
 	out = append(out, engineTools...)
 	return out
 }
 
 func ShouldRegister(tool toolSpec, app *App) bool {
+	if tool.Available != nil && !tool.Available(app) {
+		return false
+	}
 	if !app.Spec.Tools.GloballyAllowed(tool.Name) {
 		return false
 	}
