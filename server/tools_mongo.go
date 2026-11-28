@@ -149,6 +149,36 @@ func registerMongoIndexes(s *mcpserver.MCPServer, app *App) {
 	})
 }
 
+func registerMongoExplain(s *mcpserver.MCPServer, app *App) {
+	s.AddTool(mcp.NewTool(ToolMongoExplain,
+		mcp.WithDescription("Show the query plan MongoDB would use for a find (filter/sort/projection) or an aggregation pipeline, without running it. Look for IXSCAN (index used) versus COLLSCAN (full collection scan)."),
+		connectionOption(),
+		mongoDBName(),
+		mongoCollection(),
+		mcp.WithString("filter", mcp.Description("JSON find filter. Defaults to {}.")),
+		mcp.WithString("sort", mcp.Description("JSON sort document")),
+		mcp.WithString("projection", mcp.Description("JSON projection")),
+		mcp.WithString("pipeline", mcp.Description("JSON array aggregation pipeline. Use instead of filter/sort/projection.")),
+	), func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		mongo, res := app.requireMongo(ctx, request, ToolMongoExplain, access.OpRead)
+		if res != nil {
+			return res, nil
+		}
+		plan, err := mongo.Explain(ctx, mongodb.ExplainRequest{
+			DBName:     request.GetString("db_name", ""),
+			Collection: request.GetString("collection_name", ""),
+			Filter:     request.GetString("filter", ""),
+			Sort:       request.GetString("sort", ""),
+			Projection: request.GetString("projection", ""),
+			Pipeline:   request.GetString("pipeline", ""),
+		})
+		if err != nil {
+			return errResult(err)
+		}
+		return jsonResult(plan)
+	})
+}
+
 func registerMongoSchema(s *mcpserver.MCPServer, app *App) {
 	s.AddTool(mcp.NewTool(ToolMongoSchema,
 		mcp.WithDescription("Infer a MongoDB collection schema by sampling documents"),
@@ -278,6 +308,7 @@ func init() {
 		toolSpec{Name: ToolMongoListDatabases, DBType: db.TypeMongoDB, Op: access.OpRead, Register: registerMongoListDatabases},
 		toolSpec{Name: ToolMongoListCollections, DBType: db.TypeMongoDB, Op: access.OpRead, Register: registerMongoListCollections},
 		toolSpec{Name: ToolMongoIndexes, DBType: db.TypeMongoDB, Op: access.OpRead, Register: registerMongoIndexes},
+		toolSpec{Name: ToolMongoExplain, DBType: db.TypeMongoDB, Op: access.OpRead, Register: registerMongoExplain},
 		toolSpec{Name: ToolMongoSchema, DBType: db.TypeMongoDB, Op: access.OpRead, Register: registerMongoSchema},
 		toolSpec{Name: ToolMongoStats, DBType: db.TypeMongoDB, Op: access.OpRead, Register: registerMongoStats},
 		toolSpec{Name: ToolMongoInsert, DBType: db.TypeMongoDB, Op: access.OpWrite, Register: registerMongoInsert},

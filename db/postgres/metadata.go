@@ -208,3 +208,48 @@ func (a *Adapter) Landscape(ctx context.Context) (any, error) {
 	}
 	return grouped, nil
 }
+
+// ListIndexes lists the indexes on one table: name, method, key columns in
+// order, uniqueness, partial predicate and the full definition. Expression
+// keys have no column name; the definition shows them.
+func (a *Adapter) ListIndexes(ctx context.Context, schema, table string) ([]map[string]any, error) {
+	if table == "" {
+		return nil, fmt.Errorf("table is required")
+	}
+	if schema == "" {
+		schema = "public"
+	}
+
+	rows, err := a.pool.Query(ctx, `
+		SELECT
+			i.relname::text AS index_name,
+			am.amname::text AS method,
+			ARRAY(
+				SELECT att.attname::text
+				FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord)
+				JOIN pg_attribute att ON att.attrelid = t.oid AND att.attnum = k.attnum
+				ORDER BY k.ord
+			) AS columns,
+			ix.indisunique AS is_unique,
+			ix.indisprimary AS is_primary,
+			pg_get_expr(ix.indpred, ix.indrelid) AS predicate,
+			pg_get_indexdef(ix.indexrelid) AS definition
+		FROM pg_index ix
+		JOIN pg_class t ON t.oid = ix.indrelid
+		JOIN pg_class i ON i.oid = ix.indexrelid
+		JOIN pg_namespace n ON n.oid = t.relnamespace
+		JOIN pg_am am ON am.oid = i.relam
+		WHERE n.nspname = $1 AND t.relname = $2
+		ORDER BY i.relname`, schema, table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result, err := collectRows(rows, a.MaxRows())
+	if err != nil {
+		return nil, err
+	}
+
+	return result.Rows, nil
+}

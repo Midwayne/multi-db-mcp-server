@@ -126,6 +126,50 @@ Ready-made files you can copy:
 
 ---
 
+## One spec file per team
+
+Point `-spec-dir` at a folder instead of `-spec` at one file. Each `.yaml`, `.yml` or `.json` file in it is one team:
+
+```text
+databases/
+├── spec-orders.yml     # team "orders"
+├── spec-catalog.yml    # team "catalog"
+└── server.yml          # optional: only the server block
+```
+
+```json
+{
+  "mcpServers": {
+    "databases": {
+      "command": "/ABS/PATH/TO/dbmcp",
+      "args": ["-spec-dir", "/ABS/PATH/TO/databases"]
+    }
+  }
+}
+```
+
+- **Team name** comes from the file name with any `spec-` prefix removed, or from a top-level `team:` field. Letters, digits, `_` and `-` only.
+- **Connection names** get the team as a prefix: `orders.db`, `catalog.db`. The agent passes those names as `connection`.
+- **Each file keeps its own `defaults:` and `tools:`**, so one team can be `read_only` with `max_rows: 500` while another differs. A file's `tools` list applies only to its own connections.
+- **One team's problem doesn't stop the others.** A file that fails to load is skipped; `list_spec_errors` says why. An unreachable database shows as `unavailable` in `list_connections` instead of stopping the server (set `fail_on_connect_error: true` in a file to change that for its team). The server exits only if no team loads.
+- **Server settings** (`serve_mode`, `port`, `name`) go in `server.yml`. A `server:` block inside a team file is ignored.
+
+```yaml
+# databases/spec-orders.yml
+defaults:
+  access: read_only
+  max_rows: 500
+connections:
+  - name: db
+    type: postgres
+    uri: ${ORDERS_PG_URI}
+    description: Orders, payments and refunds
+```
+
+You can also set `DBMCP_SPEC_DIR` instead of passing the flag. Passing both `-spec` and `-spec-dir` is an error.
+
+---
+
 ## Keep passwords out of the spec
 
 Use `${ENV_VAR}` in the spec. They are expanded when the server starts.
@@ -173,6 +217,8 @@ Only `connections` is required. Everything else has defaults.
 | `max_rows` | no | Cap on query results (default `200`) |
 | `connect_timeout` | no | e.g. `10s` |
 | `fail_on_connect_error` | no | `false` if this DB might be down at startup |
+| `description` | no | One line on what the database holds; shown in `list_connections` to help the agent pick the right one |
+| `team` | no | Team label shown in `list_connections`. A top-level `team:` sets it for every connection in the file |
 
 If `uri` is omitted, build it from discrete fields:
 
@@ -248,16 +294,16 @@ Per connection:
 
 ## How the agent uses your spec
 
-1. `list_connections` — every database: name, engine, `can_read` / `can_write` / `can_admin`
+1. `list_connections` — every database: name, engine, `can_read` / `can_write` / `can_admin`, plus `team`, `description` and `status` (`connected`, `unavailable` with an `error`, or `idle` before first use)
 2. `list_permissions` — omit `connection` for all, or pass one name. Add `include_server: true` for live roles/ACL
 3. Engine tools with that same `connection` name, for example `postgres_query` / `mongo_find` / `redis_get`
 
-Shared tools on every spec: `list_connections`, `list_permissions`, `ping`, `landscape`. Each engine’s tools, arguments, and access rules:
+Shared tools on every spec: `list_connections`, `list_permissions`, `ping`, `landscape`. With `-spec-dir`, also `list_spec_errors`. Each engine’s tools, arguments, and access rules:
 
 | Engine | Guide |
 | --- | --- |
-| MongoDB | [db/mongodb/README.md](db/mongodb/README.md) — find, aggregate, insert/update/delete |
-| PostgreSQL | [db/postgres/README.md](db/postgres/README.md) — query, execute, list/describe tables |
+| MongoDB | [db/mongodb/README.md](db/mongodb/README.md) — find, aggregate, explain, insert/update/delete |
+| PostgreSQL | [db/postgres/README.md](db/postgres/README.md) — query, execute, list/describe tables, list indexes |
 | Redis | [db/redis/README.md](db/redis/README.md) — GET/SET, SCAN, INFO, `redis_command` |
 
 ---
@@ -268,7 +314,7 @@ Shared tools on every spec: `list_connections`, `list_permissions`, `ping`, `lan
 ./dbmcp -spec /path/to/spec.yaml
 ```
 
-If you omit `-spec`, the server looks for `DBMCP_SPEC`, then `./spec.yaml`, `./spec.yml`, or `./spec.json`.
+If you omit `-spec`, the server looks for `DBMCP_SPEC`, then `./spec.yaml`, `./spec.yml`, or `./spec.json`. For a folder of team specs, use `./dbmcp -spec-dir /path/to/databases` (or `DBMCP_SPEC_DIR`).
 
 | `serve_mode` | When to use it |
 | --- | --- |
@@ -291,6 +337,9 @@ defaults:
   fail_on_connect_error: false
 ```
 
+**A team is missing with `-spec-dir`**  
+Its file failed to load. Call `list_spec_errors`, or check stderr for `skipped spec file`.
+
 **`${POSTGRES_URI}` is empty**  
 The MCP client did not pass that env var. Put it under `env` in `mcp.json`, not only in your shell.
 
@@ -307,7 +356,7 @@ Every tool takes `connection` matching the spec `name`. Run `list_connections` i
 ## For contributors
 
 ```
-spec.yaml  →  spec.Load  →  db.Open (engine registry)  →  db.Registry  →  MCP tools
+spec.yaml / spec dir  →  spec.LoadConfig  →  db.Open (engine registry)  →  db.Registry  →  MCP tools
 ```
 
 Each database kind is a self-contained plugin:
@@ -324,5 +373,3 @@ Access modes, `list_connections`, and `list_permissions` stay generic. Optional 
 go test ./...
 go test -short ./...   # skip live integration engines
 ```
-
-

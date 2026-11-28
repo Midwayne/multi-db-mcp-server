@@ -23,6 +23,11 @@ type permissionReport struct {
 	Notes        []string           `json:"notes,omitempty"`
 	Server       any                `json:"server,omitempty"`
 	ServerError  string             `json:"server_error,omitempty"`
+
+	Team        string    `json:"team,omitempty"`
+	Description string    `json:"description,omitempty"`
+	Status      db.Status `json:"status"`
+	Error       string    `json:"error,omitempty"`
 }
 
 func (a *App) permissionReports(ctx context.Context, connection string, includeServer bool) ([]permissionReport, error) {
@@ -65,6 +70,9 @@ func (a *App) permissionReport(adapter db.Adapter) permissionReport {
 		if tool.DBType != "" && tool.DBType != adapter.Type() {
 			continue
 		}
+		if tool.Available != nil && !tool.Available(a) {
+			continue
+		}
 		ok := a.Spec.Tools.GloballyAllowed(tool.Name) &&
 			adapter.ToolAllowed(tool.Name) &&
 			adapter.Access().Allows(tool.Op)
@@ -80,7 +88,13 @@ func (a *App) permissionReport(adapter db.Adapter) permissionReport {
 		}
 	}
 
+	status, lastErr := a.Registry.State(adapter)
+
 	return permissionReport{
+		Team:         adapter.Team(),
+		Description:  adapter.Description(),
+		Status:       status,
+		Error:        lastErr,
 		Connection:   adapter.Name(),
 		Type:         adapter.Type(),
 		Access:       adapter.Access(),

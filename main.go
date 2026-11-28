@@ -19,13 +19,18 @@ import (
 
 func main() {
 	specPath := flag.String("spec", "", "Path to the YAML or JSON spec file (defaults to DBMCP_SPEC or spec.yaml)")
+	specDir := flag.String("spec-dir", "", "Directory of team spec files, one team per file (defaults to DBMCP_SPEC_DIR)")
 	flag.Parse()
 
-	cfg, err := spec.Load(*specPath)
+	loaded, err := spec.LoadConfig(*specPath, *specDir)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error loading spec: %v\n", err)
 		os.Exit(1)
 	}
+	for _, skipped := range loaded.FileErrors {
+		fmt.Fprintf(os.Stderr, "warning: skipped spec file %s: %s\n", skipped.File, skipped.Error)
+	}
+	cfg := loaded.Spec
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -41,7 +46,12 @@ func main() {
 		}
 	}()
 
-	mcp := server.NewMCPServer(&server.App{Spec: cfg, Registry: registry})
+	mcp := server.NewMCPServer(&server.App{
+		Spec:       cfg,
+		Registry:   registry,
+		SpecDir:    loaded.Dir,
+		FileErrors: loaded.FileErrors,
+	})
 	fmt.Fprintf(os.Stderr, "Starting %s (%s) in %s mode with %d connection(s)...\n",
 		cfg.Server.Name, cfg.Server.Version, cfg.Server.ServeMode, len(registry.List()))
 

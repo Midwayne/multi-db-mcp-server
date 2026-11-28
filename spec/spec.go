@@ -23,6 +23,10 @@ const (
 
 // Spec is the root configuration document loaded from YAML or JSON.
 type Spec struct {
+	// Team labels every connection in this file. In a spec directory it also
+	// prefixes connection names (team.name); in a single spec file it is
+	// metadata only.
+	Team        string       `yaml:"team" json:"team"`
 	Server      ServerConfig `yaml:"server" json:"server"`
 	Defaults    Defaults     `yaml:"defaults" json:"defaults"`
 	Connections []Connection `yaml:"connections" json:"connections"`
@@ -71,6 +75,12 @@ type Connection struct {
 	InactivityTimeout  string         `yaml:"inactivity_timeout" json:"inactivity_timeout"`
 	MaxRows            int            `yaml:"max_rows" json:"max_rows"`
 	FailOnConnectError *bool          `yaml:"fail_on_connect_error" json:"fail_on_connect_error"`
+	Team               string         `yaml:"team" json:"team"`
+	Description        string         `yaml:"description" json:"description"`
+
+	// ScopeTools is the include/exclude list of the spec file that declared
+	// this connection, applied on top of Tools. Set only in a spec directory.
+	ScopeTools ToolsConfig `yaml:"-" json:"-"`
 
 	// Normalized fields populated by Spec.Normalize.
 	TypeNormalized        string        `yaml:"-" json:"-"`
@@ -103,25 +113,36 @@ func durationOr(raw string, fallback time.Duration) (time.Duration, error) {
 
 // Normalize applies defaults, aliases, URI construction, and validation.
 func (s *Spec) Normalize() error {
-	if s.Server.Name == "" {
-		s.Server.Name = DefaultServerName
-	}
-	if s.Server.Version == "" {
-		s.Server.Version = DefaultServerVersion
-	}
-	if s.Server.ServeMode == "" {
-		s.Server.ServeMode = DefaultServeMode
-	}
-	switch strings.ToLower(s.Server.ServeMode) {
-	case "stdio", "http", "sse":
-		s.Server.ServeMode = strings.ToLower(s.Server.ServeMode)
-	default:
-		return fmt.Errorf("invalid serve_mode %q (want stdio, http, or sse)", s.Server.ServeMode)
-	}
-	if s.Server.Port == 0 {
-		s.Server.Port = DefaultPort
+	if err := s.Server.normalize(); err != nil {
+		return err
 	}
 
+	return s.normalizeBody()
+}
+
+func (s *ServerConfig) normalize() error {
+	if s.Name == "" {
+		s.Name = DefaultServerName
+	}
+	if s.Version == "" {
+		s.Version = DefaultServerVersion
+	}
+	if s.ServeMode == "" {
+		s.ServeMode = DefaultServeMode
+	}
+	switch strings.ToLower(s.ServeMode) {
+	case "stdio", "http", "sse":
+		s.ServeMode = strings.ToLower(s.ServeMode)
+	default:
+		return fmt.Errorf("invalid serve_mode %q (want stdio, http, or sse)", s.ServeMode)
+	}
+	if s.Port == 0 {
+		s.Port = DefaultPort
+	}
+	return nil
+}
+
+func (s *Spec) normalizeBody() error {
 	if s.Defaults.Access == "" {
 		s.Defaults.Access = DefaultAccess
 	}
@@ -154,6 +175,10 @@ func (s *Spec) Normalize() error {
 	enabledCount := 0
 	for i := range s.Connections {
 		c := &s.Connections[i]
+		c.Team = strings.TrimSpace(c.Team)
+		if c.Team == "" {
+			c.Team = strings.TrimSpace(s.Team)
+		}
 		if err := normalizeConnection(c, s.Defaults, defaultConnectTimeout, defaultInactivity, defaultConnectOnStart, defaultFailOnConnect); err != nil {
 			return err
 		}
@@ -231,20 +256,7 @@ func normalizeConnection(c *Connection, defaults Defaults, defaultConnectTimeout
 
 // ToolAllowed reports whether a tool can run against this connection's allow/deny lists.
 func (c Connection) ToolAllowed(tool string) bool {
-	for _, name := range c.Tools.Exclude {
-		if name == tool {
-			return false
-		}
-	}
-	if len(c.Tools.Include) == 0 {
-		return true
-	}
-	for _, name := range c.Tools.Include {
-		if name == tool {
-			return true
-		}
-	}
-	return false
+	return c.Tools.GloballyAllowed(tool) && c.ScopeTools.GloballyAllowed(tool)
 }
 
 // GloballyAllowed reports whether a tool survives the spec-level include/exclude lists.

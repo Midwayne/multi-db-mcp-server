@@ -18,13 +18,18 @@ type Registry struct {
 	mu       sync.RWMutex
 	adapters map[string]Adapter
 	order    []string
+	// errs holds the last connect error per connection, cleared on success.
+	errs map[string]string
 }
 
 func NewRegistry(ctx context.Context, sp *spec.Spec, open Opener) (*Registry, error) {
 	if open == nil {
 		return nil, fmt.Errorf("database opener is required")
 	}
-	r := &Registry{adapters: make(map[string]Adapter, len(sp.Connections))}
+	r := &Registry{
+		adapters: make(map[string]Adapter, len(sp.Connections)),
+		errs:     make(map[string]string),
+	}
 
 	for _, conn := range sp.Connections {
 		if !conn.EnabledVal {
@@ -41,6 +46,7 @@ func NewRegistry(ctx context.Context, sp *spec.Spec, open Opener) (*Registry, er
 					return nil, fmt.Errorf("connection %q: %w", conn.Name, err)
 				}
 				log.Printf("warning: connection %q failed to connect: %v", conn.Name, err)
+				r.errs[conn.Name] = err.Error()
 			}
 		}
 		r.adapters[conn.Name] = adapter
@@ -59,9 +65,43 @@ func (r *Registry) Get(ctx context.Context, name string) (Adapter, error) {
 		return nil, err
 	}
 	if err := adapter.EnsureConnected(ctx); err != nil {
+		r.recordConnect(name, err)
 		return nil, err
 	}
+	r.recordConnect(name, nil)
 	return adapter, nil
+}
+
+func (r *Registry) recordConnect(name string, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if err == nil {
+		delete(r.errs, name)
+		return
+	}
+
+	r.errs[name] = err.Error()
+}
+
+// State reports a connection's status and, when it is unavailable, why.
+func (r *Registry) State(a Adapter) (Status, string) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	return r.stateLocked(a)
+}
+
+func (r *Registry) stateLocked(a Adapter) (Status, string) {
+	if a.Connected() {
+		return StatusConnected, ""
+	}
+
+	if lastErr := r.errs[a.Name()]; lastErr != "" {
+		return StatusUnavailable, lastErr
+	}
+
+	return StatusIdle, ""
 }
 
 func (r *Registry) Lookup(name string) (Adapter, error) {
@@ -89,7 +129,11 @@ func (r *Registry) List() []Info {
 			CanAdmin: a.Access().Allows(access.OpAdmin),
 			Database: a.DefaultDatabase(),
 			Ready:    a.Connected(),
+
+			Team:        a.Team(),
+			Description: a.Description(),
 		})
+		out[len(out)-1].Status, out[len(out)-1].Error = r.stateLocked(a)
 	}
 	return out
 }

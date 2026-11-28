@@ -15,6 +15,8 @@ func (m Meta) Type() Type              { return Type(m.Conn.TypeNormalized) }
 func (m Meta) Access() access.Mode     { return m.Conn.AccessMode }
 func (m Meta) MaxRows() int            { return m.Conn.MaxRowsVal }
 func (m Meta) DefaultDatabase() string { return m.Conn.Database }
+func (m Meta) Team() string            { return m.Conn.Team }
+func (m Meta) Description() string     { return m.Conn.Description }
 func (m Meta) ToolAllowed(tool string) bool {
 	return m.Conn.ToolAllowed(tool)
 }
